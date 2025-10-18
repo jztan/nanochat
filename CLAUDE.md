@@ -354,6 +354,20 @@ Special tokens:
 - **SFT**: SmolTalk (HuggingFace)
 - **RL**: GSM8K
 
+## User Learning Journal
+
+This repository contains `MY_NOTES.md` - a personal learning journal tracking:
+- Setup and installation experiences
+- Training experiments and results
+- Research findings on MPS/Apple Silicon performance
+- Questions and observations
+
+When working with this user, respect their learning process and update `MY_NOTES.md` with:
+- Experiment results and findings
+- Performance benchmarks
+- Lessons learned
+- Research discoveries
+
 ## Contribution Guidelines
 
 ### Commit Messages

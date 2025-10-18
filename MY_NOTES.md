@@ -3,10 +3,11 @@
 ## Setup (2025-10-18)
 
 ### Environment Setup ✅
-- **Platform**: macOS (Apple Silicon - arm64)
+- **Platform**: macOS (Apple Silicon M4 Pro - arm64)
 - **Branch**: `cpu-mps-dev` (for macOS/MPS support)
 - **Python**: 3.10.17
 - **PyTorch**: 2.9.0 (macOS compatible)
+- **RAM**: 24GB
 
 ### Installation Steps Completed
 1. ✅ Installed Rust/Cargo (v1.90.0)
@@ -31,11 +32,13 @@
 ## Goals
 
 ### Short-term
-- [ ] Download a small dataset shard
-- [ ] Train a tiny tokenizer (50M chars)
-- [ ] Train a minimal model (d2 or d4) on MPS
-- [ ] Understand the model architecture by reading `gpt.py`
-- [ ] Explore the inference engine
+- [x] Download small dataset shards (2 shards, ~180MB total)
+- [x] Train tokenizer on 100M chars (successful: 26,693 sequences, 3.77s)
+- [x] Attempted d2 model training on MPS (stopped after ~5min due to slow compilation)
+- [x] Research MPS training performance and realistic time estimates
+- [ ] Explore the model architecture by reading `gpt.py`
+- [ ] Explore the inference engine interactively
+- [ ] Play with tokenizer in Python REPL
 
 ### Long-term
 - [ ] Understand the full training pipeline
@@ -64,8 +67,13 @@
 4. Supervised finetuning (SmolTalk)
 5. Reinforcement learning (optional, GSM8K only)
 
-### Platform Notes
-- MPS/CPU is 10-100x slower than CUDA
+### Platform Notes - M4 Pro
+- **MPS/CPU is 10-100x slower than CUDA** for training
+- **M4 Pro advantages**: 2x faster Neural Engine, 273GB/s memory bandwidth (75% more than M3)
+- **PyTorch MPS issues on M4**: Recent reports show MPS can be 8x slower than CPU for some ops
+- **First iteration compilation**: Very slow (15-30 minutes) on MPS backend
+- **Realistic training time for d2 (50 iter)**: 1-2 hours on M4 Pro with PyTorch MPS
+- **Recommendation**: Use cloud GPU for actual training, Mac for code exploration
 - Keep models tiny for macOS (depth=2 to depth=6)
 - Use `--device_type=mps` flag for Apple Silicon
 - Reduce `--device_batch_size` for memory constraints
@@ -109,28 +117,49 @@
 
 ## Experiments Log
 
-### Experiment 1: [Planned]
-**Goal**: Train a tiny tokenizer on small dataset
+### Experiment 1: Tokenizer Training ✅
+**Goal**: Train a tokenizer on small dataset
 
 **Setup**:
 ```bash
-python -m nanochat.dataset -n 1
-python -m scripts.tok_train --max_chars=50000000
+python -m nanochat.dataset -n 2  # Downloaded 2 shards (~180MB)
+python -m scripts.tok_train --max_chars=100000000
 ```
 
-**Results**: TBD
+**Results**:
+- ✅ **Success!** Trained in 3.77 seconds
+- Processed 26,693 sequences, 352,669 unique tokens
+- All 65,271 BPE merges completed
+- **Lesson**: Need at least 2 shards (last shard reserved for validation)
+
+**Issues encountered**:
+- First attempt with 1 shard failed (0 sequences processed)
+- `parquets_iter_batched(split="train")` uses all files except last one for validation
 
 ---
 
-### Experiment 2: [Planned]
-**Goal**: Train minimal model (d2 or d4) on MPS
+### Experiment 2: d2 Model Training on MPS ⏸️
+**Goal**: Train minimal model (d2, 2 layers) on MPS
 
 **Setup**:
 ```bash
-python -m scripts.base_train -- --depth=4 --device_batch_size=2 --device_type=mps --num_iterations=100
+python -m scripts.base_train --depth=2 --device_batch_size=2 --device_type=mps --num_iterations=50
 ```
 
-**Results**: TBD
+**Results**:
+- ⏸️ **Stopped after ~5 minutes** due to slow compilation
+- Process consumed 96% CPU and 33+ minutes of CPU time
+- No training iterations started (stuck in PyTorch JIT compilation)
+
+**Learnings**:
+- PyTorch MPS on M4 Pro has **very slow** first-iteration compilation (15-30 min estimated)
+- Total estimated time for 50 iterations: **1-2 hours**
+- MPS backend still experimental and not optimized for M4 Pro
+- Recent reports (late 2024) show PyTorch MPS can be 8x slower than CPU on M4
+
+**Decision**:
+- **Stopped training** - not worth waiting hours for tiny model
+- Better to **explore code** and use **cloud GPU** for actual training later
 
 ---
 
@@ -170,7 +199,44 @@ uv run maturin develop --release --manifest-path rustbpe/Cargo.toml
 - The codebase is remarkably clean (~8K lines, 44 files)
 - Small enough to paste entire repo to an LLM for questions
 - Philosophy: "maximally forkable" - not a framework, but a baseline
--
+- M4 Pro is powerful hardware, but PyTorch MPS support is immature
+- Consider Apple's MLX framework as alternative to PyTorch for M4 training
+- For learning: code exploration >> waiting for slow training
+
+---
+
+## Research Findings (2025-10-18)
+
+### PyTorch MPS Performance on Apple Silicon
+
+**General Performance**:
+- Training: 10-14s per epoch (vs 36-45s CPU) - ~3x faster
+- Inference: ~2x faster than CPU for transformers
+- nanoGPT on M2: ~3x speedup over CPU when MPS works well
+
+**M4 Pro Specific**:
+- Neural Engine: 2x faster than M3 generation
+- Memory bandwidth: 273GB/s (75% increase over M3 Pro)
+- Token processing: 45% faster than previous generation
+- **BUT**: PyTorch MPS can be 8x slower than CPU for some workloads on M4 (late 2024)
+
+**Known Issues**:
+- First iteration compilation is **very slow** (15-30 minutes)
+- Some PyTorch ops fall back to CPU (slower)
+- Incomplete MPS backend implementation
+- Memory management issues in some PyTorch versions
+- Better supported in PyTorch 2.3.1+
+
+**Benchmarks Comparison**:
+| Task | CPU | MPS | MLX |
+|------|-----|-----|-----|
+| Training (epoch) | 36-45s | 10-14s | 21-27s |
+| Inference (batch) | 1700ms | 850ms | 1100ms |
+
+**Recommendation**:
+- ✅ Great for: Local development, prototyping, code exploration
+- ⚠️ Not ideal for: Production training, large models
+- 🚀 Best option: CUDA GPUs still superior for serious training
 
 ---
 
