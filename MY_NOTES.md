@@ -50,14 +50,52 @@
 
 ## Key Learnings
 
-### Architecture Highlights
+### Architecture Deep Dive (Studied 2025-10-18)
+
+#### 1. Rotary Embeddings (RoPE) ✅
+**What**: Instead of adding position numbers, rotate query/key vectors based on position
+**Why**: Model learns relative positions (distance between words) instead of absolute
+**How**: 2D rotation formula applied to pairs of dimensions
+- Split dimensions in half: `x1, x2`
+- Rotate: `y1 = x1*cos + x2*sin`, `y2 = x1*(-sin) + x2*cos`
+- Better for long sequences, used in modern LLMs (LLaMA, etc.)
+
+**Key insight**: The angle between two words tells you their distance!
+
+#### 2. Attention Mechanism (Q, K, V) ✅
+**The Core of Transformers** - How each word "looks at" other words
+
+**Three Players**:
+- **Query (Q)**: What each word is looking for
+- **Key (K)**: What each word "is" (label)
+- **Value (V)**: The actual information each word carries
+
+**Attention Formula**: `Attention(Q,K,V) = softmax(Q×K^T / √d) × V`
+
+**Steps**:
+1. Match queries to keys (compute similarities)
+2. Scale by √d (prevent large values)
+3. Softmax (convert to probabilities)
+4. Weighted sum of values
+
+**Causal Masking**: `is_causal=True` prevents looking at future words during training
+
+**Multi-Head Attention**: Run 10+ parallel attentions, each learns different patterns
+- Head 1: Grammar
+- Head 2: Subject/object relationships
+- Head 3: Long-range dependencies
+- etc.
+
+#### 3. Architecture Components
 - **Model**: Transformer decoder-only
 - **Special features**:
   - Rotary embeddings (RoPE) instead of positional embeddings
-  - QK normalization
+  - QK normalization (normalize queries and keys)
   - ReLU² activation in MLP
-  - Multi-Query Attention (MQA)
+  - Multi-Query Attention (MQA) - fewer KV heads for efficiency
   - Logits softcapping (softcap=15)
+  - No bias in linear layers
+  - RMSNorm with no learnable parameters
 - **Optimizers**: Dual setup (Muon for matrices, AdamW for embeddings)
 
 ### Training Pipeline
@@ -107,11 +145,21 @@
 
 ## Questions to Explore
 
+### Answered ✅
+- [x] How do rotary embeddings work? → 2D rotation based on position
+- [x] What are Q, K, V in attention? → Query, Key, Value - three transformations of input
+- [x] Why multi-head attention? → Each head learns different patterns in parallel
+- [x] What is causal masking? → Prevents looking at future words during training
+
+### Still Learning
+- [ ] How does Multi-Query Attention (MQA) save memory?
 - [ ] How does the KV cache dynamic growth work?
 - [ ] What's the difference between Muon and AdamW optimizers?
 - [ ] How does the tool use (calculator) work in practice?
 - [ ] What's the actual performance difference between d20 and d26 models?
 - [ ] How does the evaluation work for CORE metrics?
+- [ ] Why ReLU² instead of ReLU or GELU?
+- [ ] Why untie embedding and lm_head weights?
 
 ---
 
