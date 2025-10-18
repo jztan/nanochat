@@ -354,6 +354,18 @@ Special tokens:
 - **SFT**: SmolTalk (HuggingFace)
 - **RL**: GSM8K
 
+## Contribution Guidelines
+
+### Commit Messages
+- Write clear, descriptive commit messages
+- **NEVER** include AI attribution messages like "Generated with Claude Code" or "Co-Authored-By: Claude" in commit messages
+- Focus on what changed and why
+
+### Code Style
+- Follow the minimalist philosophy - keep code simple and readable
+- No unnecessary abstractions or configuration complexity
+- **NEVER** add AI attribution comments in code files
+
 ## Known Gotchas
 - Must build Rust tokenizer before training
 - **macOS/CPU users**: Must use `cpu-mps-dev` branch, not `master` (different PyTorch config)
